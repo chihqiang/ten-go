@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"reflect"
+	"runtime"
 	"sort"
 	"strings"
 
@@ -52,8 +54,9 @@ func applyRouteOptions(route Route, opts []RouteOption) Route {
 
 // AddRoute registers a route with the server after applying opts.
 func (s *Server) AddRoute(route Route, opts ...RouteOption) {
+	original := route.Handler
 	route = applyRouteOptions(route, opts)
-	s.HandleFunc(route.Method, route.Path, route.Handler)
+	s.register(route.Method, route.Path, route.Handler, original)
 }
 
 // AddRoutes registers multiple routes with the server.
@@ -63,28 +66,72 @@ func (s *Server) AddRoutes(routes ...Route) {
 	}
 }
 
-// Routes returns the registered routes in registration order.
+// Routes returns the registered routes in registration order. Each Route's
+// Handler is the handler supplied at registration, before route middleware
+// wrapping.
 func (s *Server) Routes() []Route {
 	s.routesMu.RLock()
 	defer s.routesMu.RUnlock()
 	return append([]Route(nil), s.routes...)
 }
 
-// PrintRoutes writes the registered routes as "METHOD PATH" lines, sorted for
-// stable output.
+// PrintRoutes writes the registered routes as an aligned table, sorted by path
+// and then method:
+//
+//	[ten-go] GET     /health                    --> rest.health
+//	[ten-go] POST    /api/users                 --> rest.createUser
+//
+// When no routes are registered it writes "[ten-go] no routes registered".
 func (s *Server) PrintRoutes(w io.Writer) error {
 	if w == nil {
 		return nil
 	}
 
 	routes := s.Routes()
-	lines := make([]string, 0, len(routes))
-	for _, route := range routes {
-		lines = append(lines, strings.TrimSpace(route.Method+" "+route.Path))
+	if len(routes) == 0 {
+		_, err := fmt.Fprintln(w, "[ten-go] no routes registered")
+		return err
 	}
-	sort.Strings(lines)
 
-	_, err := fmt.Fprintf(w, "Routes:\n  %s\n", strings.Join(lines, "\n  "))
+	type routeEntry struct{ method, path, handler string }
+	entries := make([]routeEntry, 0, len(routes))
+	for _, route := range routes {
+		handlerName := ""
+		if route.Handler != nil {
+			if fn := runtime.FuncForPC(reflect.ValueOf(route.Handler).Pointer()); fn != nil {
+				handlerName = fn.Name()
+				// Trim the import path: "github.com/x/rest.health" -> "rest.health".
+				if idx := strings.LastIndex(handlerName, "/"); idx >= 0 {
+					handlerName = handlerName[idx+1:]
+				}
+			}
+		}
+		entries = append(entries, routeEntry{
+			method:  route.Method,
+			path:    route.Path,
+			handler: handlerName,
+		})
+	}
+	sort.Slice(entries, func(i, j int) bool {
+		if entries[i].path != entries[j].path {
+			return entries[i].path < entries[j].path
+		}
+		return entries[i].method < entries[j].method
+	})
+
+	methodWidth, pathWidth := 0, 0
+	for _, entry := range entries {
+		methodWidth = max(methodWidth, len(entry.method))
+		pathWidth = max(pathWidth, len(entry.path))
+	}
+
+	var b strings.Builder
+	for _, entry := range entries {
+		fmt.Fprintf(&b, "[ten-go] %-*s  %-*s  --> %s\n",
+			methodWidth, entry.method, pathWidth, entry.path, entry.handler)
+	}
+
+	_, err := io.WriteString(w, b.String())
 	return err
 }
 
@@ -124,31 +171,34 @@ func (g *RouteGroup) Handle(method, routePath string, handler http.HandlerFunc) 
 
 // HandleFunc registers a handler function under the group's prefix.
 func (g *RouteGroup) HandleFunc(method, routePath string, handler http.HandlerFunc) {
+	original := handler
 	wrapped := g.wrap(handler)
 	routePath = router.JoinPath(g.prefix, routePath)
-	g.server.HandleFunc(method, routePath, wrapped)
+	g.server.register(method, routePath, wrapped, original)
 	g.registerRootAlias(method, routePath, wrapped)
 }
 
 // AddRoute registers a route under the group's prefix after applying opts.
 func (g *RouteGroup) AddRoute(route Route, opts ...RouteOption) {
+	original := route.Handler
 	route = applyRouteOptions(route, opts)
 	route.Path = router.JoinPath(g.prefix, route.Path)
 	route.Handler = g.wrap(route.Handler)
-	g.server.AddRoute(route)
+	g.server.register(route.Method, route.Path, route.Handler, original)
 	g.registerRootAlias(route.Method, route.Path, route.Handler)
 }
 
 // registerRootAlias also serves the trailing-slash form of a group root route
 // ("/api/" for Group("/api").Handle("/")). The mux pattern "{$}" keeps the
 // match exact, so unknown paths below the prefix still return 404 instead of
-// falling through to the root handler.
+// falling through to the root handler. The alias is not recorded because the
+// primary route already represents the endpoint.
 func (g *RouteGroup) registerRootAlias(method, routePath string, handler http.HandlerFunc) {
 	prefix := strings.TrimSuffix(g.prefix, "/")
 	if prefix == "" || routePath != prefix {
 		return
 	}
-	g.server.register(method, routePath+"/{$}", handler, false)
+	g.server.router.Handle(method, routePath+"/{$}", handler)
 }
 
 // AddRoutes registers multiple routes under the group's prefix.
