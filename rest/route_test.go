@@ -203,13 +203,20 @@ func TestServerRoutesRecordsRegistrationOrder(t *testing.T) {
 	}
 }
 
+func printRoutesTestHandler(http.ResponseWriter, *http.Request) {}
+
 func TestServerPrintRoutes(t *testing.T) {
 	server, err := NewServer(Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	server.HandleFunc(http.MethodGet, "/health", func(http.ResponseWriter, *http.Request) {})
-	server.Group("/api").HandleFunc(http.MethodPost, "/users", func(http.ResponseWriter, *http.Request) {})
+	server.HandleFunc(http.MethodGet, "/health", printRoutesTestHandler)
+
+	group := server.Group("/api")
+	group.Use(func(next http.HandlerFunc) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) { next(w, r) }
+	})
+	group.HandleFunc(http.MethodPost, "/users", printRoutesTestHandler)
 
 	var buffer bytes.Buffer
 	if err := server.PrintRoutes(&buffer); err != nil {
@@ -220,10 +227,25 @@ func TestServerPrintRoutes(t *testing.T) {
 	if len(server.Routes()) != 2 {
 		t.Fatalf("routes = %d, want 2", len(server.Routes()))
 	}
-	for _, want := range []string{"GET /health", "POST /api/users"} {
-		if !bytes.Contains(buffer.Bytes(), []byte(want)) {
-			t.Fatalf("output missing %q:\n%s", want, output)
-		}
+	want := "[ten-go] POST  /api/users  --> rest.printRoutesTestHandler\n" +
+		"[ten-go] GET   /health     --> rest.printRoutesTestHandler\n"
+	if output != want {
+		t.Fatalf("output = %q, want %q", output, want)
+	}
+}
+
+func TestServerPrintRoutesEmpty(t *testing.T) {
+	server, err := NewServer(Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var buffer bytes.Buffer
+	if err := server.PrintRoutes(&buffer); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := buffer.String(), "[ten-go] no routes registered\n"; got != want {
+		t.Fatalf("output = %q, want %q", got, want)
 	}
 }
 

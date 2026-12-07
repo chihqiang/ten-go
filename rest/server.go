@@ -157,21 +157,21 @@ func (s *Server) buildMiddlewares(conf Config) error {
 
 // Handle registers a handler function for the given method and path pattern.
 func (s *Server) Handle(method, routePath string, handler http.HandlerFunc) {
-	s.register(method, routePath, handler, true)
+	s.register(method, routePath, handler, nil)
 }
 
-// register adds a route to the mux and optionally records it for Routes and
-// PrintRoutes. Aliases such as the exact "/path/{$}" form are registered but not
-// recorded.
-func (s *Server) register(method, routePath string, handler http.HandlerFunc, record bool) {
-	s.router.Handle(method, routePath, handler)
-	if !record {
-		return
+// register adds a route to the mux and records it for Routes and PrintRoutes.
+// serving may be middleware-wrapped; original is the handler before wrapping,
+// which is what the recorded Route keeps.
+func (s *Server) register(method, routePath string, serving, original http.HandlerFunc) {
+	s.router.Handle(method, routePath, serving)
+	if original == nil {
+		original = serving
 	}
 
 	s.routesMu.Lock()
 	defer s.routesMu.Unlock()
-	s.routes = append(s.routes, Route{Method: method, Path: routePath, Handler: handler})
+	s.routes = append(s.routes, Route{Method: method, Path: routePath, Handler: original})
 }
 
 // HandleFunc registers a handler function for the given method and path pattern.
