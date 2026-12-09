@@ -97,12 +97,12 @@ import (
     "encoding/json"
     "net/http"
 
+    "github.com/chihqiang/ten-go/core/redisx"
     "github.com/chihqiang/ten-go/ws"
-    "github.com/redis/go-redis/v9"
 )
 
 func main() {
-    rdb := redis.NewClient(&redis.Options{Addr: "127.0.0.1:6379"})
+    rds := redisx.MustNew(redisx.Config{Addr: "127.0.0.1:6379"})
 
     handler := ws.NewEventHandler()
 
@@ -123,7 +123,7 @@ func main() {
     srv := ws.MustNew(ws.Config{
         RoomType: "redis",
         NodeID:   1, // every instance sets a different NodeID
-    }, handler, ws.WithRedisClient(rdb))
+    }, handler, ws.WithRedisClient(rds.Client()))
     defer srv.Close()
 
     http.Handle("/ws", srv)
@@ -316,8 +316,8 @@ The `Room` interface provides room management with both in-memory and Redis impl
 // in-memory rooms (single node)
 room := ws.NewMemoryRoom()
 
-// Redis rooms (distributed)
-room := ws.NewRedisRoom(rdb, "ws:room:")
+// Redis rooms (distributed); rds comes from redisx.MustNew(...)
+room := ws.NewRedisRoom(rds.Client(), "ws:room:")
 
 // operations
 room.Add(1, "room1", "room2")           // add connection 1 to the rooms
@@ -449,7 +449,7 @@ Cluster deployment has to solve two problems:
    srv := ws.MustNew(ws.Config{
        RoomType: "redis",
        NodeID:   1, // different per instance
-   }, handler, ws.WithRedisClient(rdb))
+   }, handler, ws.WithRedisClient(rds.Client()))
 
    // a custom implementation can also be injected with WithPubSub
    srv := ws.MustNew(ws.Config{

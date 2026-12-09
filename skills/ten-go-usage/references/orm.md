@@ -252,13 +252,12 @@ func main() {
         ServiceName: "myapp",
     })
     logger.SetGlobal(l)
-    // The ILogger interface has no Close (Close is only on the concrete *Logger type);
     // flush the buffer with the package-level Sync before the global instance exits
     defer logger.Sync()
 
     // ORM logs are bridged to logger automatically
     db := orm.MustNewSQLite(orm.Config{
-        Database: ":memory:",
+        Database: "", // isolated in-memory database
         LogLevel: orm.LogInfo, // output SQL logs
     })
 
@@ -272,7 +271,7 @@ func main() {
 ```go
 db, err := orm.New(orm.Config{
     Driver:      orm.DriverSQLite,
-    Database:    ":memory:",
+    Database:    "", // isolated in-memory database
     TablePrefix: "t_",      // table name prefix
     SingularTable: true,    // singular table names
 })
@@ -351,14 +350,13 @@ func main() {
         ServiceName: "demo",
     })
     logger.SetGlobal(logInstance)
-    // The ILogger interface has no Close (Close is only on the concrete *Logger type);
     // flush the buffer with the package-level Sync before exiting
     defer logger.Sync()
 
     // create the database connection
     db := orm.MustNewSQLite(orm.Config{
-        Database:  ":memory:",
-        LogLevel:  orm.LogInfo,
+        Database:   "", // isolated in-memory database
+        LogLevel:   orm.LogInfo,
         TablePrefix: "t_",
     })
     defer func() { _ = orm.Close(db) }()

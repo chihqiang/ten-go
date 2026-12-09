@@ -112,7 +112,7 @@ conf.MustLoad("config.yaml", &cfg)
 Loads config from a JSON byte stream.
 
 ```go
-func LoadFromJSONBytes(content []byte, v any) error
+func LoadFromJSONBytes(content []byte, v any, opts ...Option) error
 ```
 
 ```go
@@ -125,7 +125,7 @@ err := conf.LoadFromJSONBytes([]byte(`{"host": "127.0.0.1", "port": 9090}`), &cf
 Loads config from a YAML byte stream.
 
 ```go
-func LoadFromYAMLBytes(content []byte, v any) error
+func LoadFromYAMLBytes(content []byte, v any, opts ...Option) error
 ```
 
 ```go
@@ -299,7 +299,7 @@ Validates that the value is in the allowed list of options.
 ```go
 type Config struct {
     LogMode string `json:",options=[file,console]"`
-    Env     string `json:",options=[dev|staging|prod]"`  // a | separator also works
+    Env     string `json:",options=dev|staging|prod"`  // a | separator works without brackets
 }
 ```
 

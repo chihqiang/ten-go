@@ -352,7 +352,7 @@ docs, err := storage.NewOSS(&storage.OSSConfig{
     URL:             "https://docs.example.com",
 })
 
-storages := storage.Storages(map[string]Storage{
+storages := storage.Storages(map[string]storage.Storage{
     "images": images,
     "docs":   docs,
 })

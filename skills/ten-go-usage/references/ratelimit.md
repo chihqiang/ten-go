@@ -35,8 +35,9 @@ Tokens are generated at a fixed rate and consumed by requests, allowing burst tr
 tb := ratelimit.NewTokenBucket(100, 200) // 100 QPS, burst 200
 
 // --- Redis (shared across instances) ---
-rdb := redis.NewClient(&redis.Options{Addr: "127.0.0.1:6379"})
-tb := ratelimit.NewRedisTokenBucket(rdb, "rate:tb", 100, 200)
+rds := redisx.MustNew(redisx.Config{Addr: "127.0.0.1:6379"})
+client := rds.Client() // *redis.Client, implements ratelimit.RedisClient
+tb := ratelimit.NewRedisTokenBucket(client, "rate:tb", 100, 200)
 
 // Usage
 if tb.Allow() { /* request allowed */ }
@@ -51,7 +52,7 @@ Allows at most N requests within a given time window:
 
 ```go
 sw := ratelimit.NewSlidingWindow(100, time.Second)                    // in-memory: 100 per second
-sw := ratelimit.NewRedisSlidingWindow(rdb, "rate:sw", 100, time.Second) // Redis
+sw := ratelimit.NewRedisSlidingWindow(client, "rate:sw", 100, time.Second) // Redis
 
 if sw.Allow() { /* request allowed */ }
 ```
@@ -75,7 +76,7 @@ Chains several limiters (all of them must pass), mixing in-memory and Redis:
 
 ```go
 memTB := ratelimit.NewTokenBucket(100, 200)
-redisSW := ratelimit.NewRedisSlidingWindow(rdb, "rate:sw", 1000, time.Minute)
+redisSW := ratelimit.NewRedisSlidingWindow(client, "rate:sw", 1000, time.Minute)
 
 chain := ratelimit.NewChain(memTB, redisSW)
 if chain.Allow() { /* both limiters passed */ }
@@ -104,13 +105,14 @@ api.Use(resthandler.NewRateLimitHandler(
 Behaviour:
 
 - Throttled requests get **429 Too Many Requests**
-- **`Retry-After`** is set when the limiter implements `RetryAfter() time.Duration` (all
-  limiters in this package do); values are rounded up to whole seconds and never below `1`.
-  Limiters without a hint omit the header instead of inventing a value
+- **`Retry-After`** is set when the limiter implements `RetryAfter() time.Duration` (nearly all
+  limiters in this package do; `Concurrency` is the exception); values are rounded up to whole
+  seconds and never below `1`. Limiters without a hint omit the header instead of inventing a value
 - The limiter is called through `AllowContext`, so Redis limiters get request-context control
 - A limiter **error** produces **503 Service Unavailable** and skips the handler; use
   `NewMaxConnsHandler` alongside it if you prefer capacity-based rejection
-- A nil limiter disables the middleware entirely (no panic)
+- A nil limiter **panics at construction** (`RateLimitHandler requires a limiter`); pass a real
+  limiter to enable the middleware
 
 | Limiter | Meaning of `RetryAfter()` |
 |--------|------------------|
@@ -141,11 +143,11 @@ and wrap it yourself (get the client IP with `rest.ClientIP`, which already hand
 proxies/XFF — do not hand-roll `net.SplitHostPort`):
 
 ```go
-func RateLimitByIP(rdb redis.UniversalClient, rate, burst float64) chain.Middleware {
+func RateLimitByIP(client ratelimit.RedisClient, rate, burst float64) chain.Middleware {
     return func(next http.HandlerFunc) http.HandlerFunc {
         return func(w http.ResponseWriter, r *http.Request) {
             key := fmt.Sprintf("rate_limit:ip:%s", rest.ClientIP(r))
-            limiter := ratelimit.NewRedisTokenBucket(rdb, key, rate, burst)
+            limiter := ratelimit.NewRedisTokenBucket(client, key, rate, burst)
             if allowed, _ := limiter.AllowContext(r.Context()); !allowed {
                 _ = rest.ErrorJSON(w, rest.ErrTooManyRequests)
                 return
@@ -176,14 +178,14 @@ Switch storage backends freely via `StoreType`:
 ```go
 limiter := ratelimit.NewTokenBucketWithStore(
     ratelimit.StoreRedis,            // or ratelimit.StoreMemory
-    rdb,                              // Redis client (nil for Memory)
+    client,                           // Redis client (nil for Memory)
     "rate_limit_key",                 // limiter key name (empty for Memory)
     ratelimit.TokenBucketConfig{Rate: 100, Burst: 200},
 )
 
 limiter = ratelimit.NewSlidingWindowWithStore(
     ratelimit.StoreRedis,
-    rdb,
+    client,
     "rate_limit_key",
     ratelimit.SlidingWindowConfig{Limit: 100, Window: time.Second},
 )
@@ -195,9 +197,10 @@ Redis limiters suit multi-instance deployments: every instance shares the same R
 enforce a global limit:
 
 ```go
+// client := redisx.MustNew(redisx.Config{Addr: ...}).Client()
 // Instance 1 and instance 2 share one key → they share a 100 QPS quota
-tb1 := ratelimit.NewRedisTokenBucket(rdb, "shared:api:limit", 100, 200)
-tb2 := ratelimit.NewRedisTokenBucket(rdb, "shared:api:limit", 100, 200)
+tb1 := ratelimit.NewRedisTokenBucket(client, "shared:api:limit", 100, 200)
+tb2 := ratelimit.NewRedisTokenBucket(client, "shared:api:limit", 100, 200)
 ```
 
 > **Requirement**: every instance must pass the **same key** to the limiter, and all instances

@@ -11,7 +11,7 @@ How to use each `github.com/chihqiang/ten-go` module correctly in a business pro
 
 - Starting a new Go business service that needs configuration, logging, database, Redis, HTTP and other infrastructure
 - Deciding which ten-go module fits a requirement (see the decision table)
-- Assembling several modules (such as conf + orm + http + token) correctly
+- Assembling several modules (such as conf + orm + rest + token) correctly
 - Handling errors, context and unified responses the way the project expects
 
 ## Module Decision Table
@@ -35,7 +35,7 @@ How to use each `github.com/chihqiang/ten-go` module correctly in a business pro
 | Object storage (local files / OSS/COS/KODO) | `storage` | `storage.New` |
 | WebSocket realtime communication | `ws` | `ws.MustNew` |
 | Distributed tracing (agent / span / propagation) | `trace` | `trace.StartAgent` |
-| HTTP tracing middleware | `rest/handler` | `resthandler.NewTraceHandler(TraceConfig{...})` |
+| HTTP tracing middleware | `rest/handler` | `rest.Config.Middlewares.Trace` (`resthandler.TraceConfig` embeds `trace.Config`) |
 | Password / digest hashing | `hash` | `hash.BcryptHashDefault` |
 | Sensitive-data encryption / request signing | `hash` | `hash.AESGCMEncrypt` / `hash.HMACSign` |
 | Type-safe conversion | `cast` | `cast.To[T]` |
@@ -107,7 +107,7 @@ Follow the convention that `New` returns an error and `MustNew` panics on error:
 
 ```go
 // 1. Logging (global, initialized first)
-logger.New(logger.Config{Level: "info", ServiceName: "my-service"})
+logger.SetGlobal(logger.New(logger.Config{Level: "info", ServiceName: "my-service"}))
 defer logger.Sync()
 
 // 2. Database
@@ -124,8 +124,8 @@ parser := token.NewParser(token.Config{Secret: cfg.JWTSecret})
 // 5. Distributed tracing (optional). With rest, configure the agent on the
 // trace middleware (trace.Config is embedded, so its keys sit next to enabled).
 // Name is set once on rest.Config and fills the logger and trace name:
-// conf.Name = "my-service"
-// conf.Middlewares.Trace = resthandler.TraceConfig{
+// cfg.Name = "my-service"
+// cfg.Middlewares.Trace = resthandler.TraceConfig{
 //     Enabled: true,
 //     Config:  trace.Config{Endpoint: cfg.OtelEndpoint},
 // }
@@ -134,7 +134,7 @@ parser := token.NewParser(token.Config{Secret: cfg.JWTSecret})
 
 Convention: use `MustXxx` for global singletons / service-level components (panic if startup fails); use `Xxx` and handle the error explicitly for recoverable local objects; every component holding connections or background goroutines gets a `defer Close/Stop/Sync`.
 
-### Step 5 — Assemble the HTTP server and middleware with http
+### Step 5 — Assemble the HTTP server and middleware with rest
 
 1. Define request structs; implement `Validate` for checks that tags cannot express:
 
@@ -152,7 +152,7 @@ func (r *CreateUserRequest) Validate() error {
 }
 ```
 
-2. Register routes; `binding.Bind` decodes by content type and `rest.ErrorJSON` maps failures to 400/415:
+2. Register routes; `rest.Bind` decodes by content type and `rest.ErrorJSON` maps failures to 400/415:
 
 ```go
 server, err := rest.NewServer(cfg.Config) // embedded rest.Config from conf
@@ -164,7 +164,7 @@ server.Group("/api").AddRoute(rest.Route{
     Method: http.MethodPost, Path: "/users",
     Handler: func(w http.ResponseWriter, r *http.Request) {
         var req CreateUserRequest
-        if err := binding.Bind(r, &req); err != nil {
+        if err := rest.Bind(r, &req); err != nil {
             _ = rest.ErrorJSON(w, err) // 400 / 415 already chosen from the error
             return
         }
@@ -176,16 +176,16 @@ server.Group("/api").AddRoute(rest.Route{
 3. Pick middleware: config switches cover the common cases, `rest/handler` covers the rest:
 
 ```go
-// config-driven (defaults in rest.Config / DefaultConfig)
+// config-driven (defaults in rest.Config / DefaultConfig), set before NewServer
 conf := rest.DefaultConfig()
 conf.Middlewares.Timeout = resthandler.TimeoutConfig{Enabled: true, Timeout: 5 * time.Second}
 conf.Middlewares.MaxConns = resthandler.MaxConnsConfig{Enabled: true, Limit: 200}
+conf.Middlewares.Trace = resthandler.TraceConfig{
+	Enabled: true,
+	Config:  trace.Config{Endpoint: "localhost:4317"}, // agent starts with the server
+}
 
 // explicit mounting
-server.Use(resthandler.NewTraceHandler(resthandler.TraceConfig{
-	Enabled:     true,
-	IgnorePaths: []string{"/healthz"},
-}).Handle)
 server.Use(resthandler.NewRateLimitHandler(ratelimit.NewTokenBucket(100, 200)).Handle) // 429
 server.Use(resthandler.NewBreakerHandler(br).Handle)                                   // 503 when open
 
@@ -217,15 +217,18 @@ if err := server.Start(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 ```go
 sg := service.NewServiceGroup()
 server.Register(sg) // HTTP server + trace agent when configured
-sg.Add(service.WithStart(func() { _ = consumer.Run() })) // taskq consumer: wrap it with WithStart
+// WithStart is for functions that own their shutdown: its Stop is a no-op.
+sg.Add(service.WithStart(func() { runWorker() }))
 sg.Start() // blocking; returns once everything has exited; Stop is guaranteed to run only once
 ```
+
+A `taskq.Consumer` exposes `Start()` + `Shutdown()` (not the `Service` signature): either adapt it in a small custom `Service`, or call `Run()` as the program's blocking entry point — `Run` already handles OS signals.
 
 ### Step 7 — Handle errors, context and unified responses the agreed way
 
 - Error messages and comments in English (the project-wide style)
 - At the HTTP layer use `rest.OkJSON` (wraps the value in the `code`/`msg`/`data` envelope, adding `request_id` when the request ID middleware runs) / `rest.WriteJSON(ctx, w, http.StatusCreated, body)` (raw body) for success, write bodyless statuses with `w.WriteHeader`, and use `rest.ErrorJSON(w, err)` for failures
-- When trace/request correlation is needed, read the ID with `resthandler.RequestIDFromContext(r.Context())` and the client IP with `rest.ClientIP(r)`, then log with `logger.XxxCtx(ctx, ...)`
+- When trace/request correlation is needed, read the ID with `resthandler.RequestIDFromContext(r.Context())` and the client IP with `rest.ClientIP(r)`, then log with `logger.InfoCtx(ctx, "message")`
 - Pass `context.Context` across modules consistently (orm / redisx / retry / taskq all support ctx timeouts and cancellation)
 - Inspect semantic errors with `errors.Is`: `redisx.ErrNil`, `token.ErrInvalidToken`, `retry.ErrMaxRetries`, `rest.ErrResourceNotFound`, etc.
 

@@ -271,7 +271,7 @@ func UnmarshalKey(m map[string]any, v any) error
 
 Creates an unmarshaler that only fills defaults (equivalent to `NewUnmarshaler("json", WithDefault())`).
 It is the single entry point for the fillDefault pattern used by the conf, logger, orm, redisx, token,
-http, taskq and trace modules:
+rest, taskq and trace modules:
 
 ```go
 func NewDefaultUnmarshaler() *Unmarshaler
@@ -387,6 +387,6 @@ err := mapping.UnmarshalJsonMap(m, &cfg, mapping.WithCanonicalKeyFunc(strings.To
 - **logger**: fills the logging defaults (`MustFillAndOverride`)
 - **orm**: fills the database defaults (`MustFillAndOverride`)
 - **redisx**: fills the Redis defaults (`MustFillAndOverride`)
-- **http**: fills the HTTP server defaults (`MustFillAndOverride`)
+- **rest**: fills the HTTP server defaults (`MustFillAndOverride`)
 - **token**: fills the token defaults (`MustFillAndOverride`)
 - **trace**: fills the tracing defaults

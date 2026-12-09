@@ -292,8 +292,8 @@ entry that is not listed keeps its zero value, so middleware you rely on must ap
 The handler's own `default=` tags apply as soon as the entry is present, so `timeout: {}` means
 "enabled with defaults". A section key written with nothing under it (`middlewares:` while every
 entry is commented out) is treated like an omitted section instead of failing as a nil value.
-`Health.Path` defaults to `/health` through its tag, so `health: {enabled: true}` is enough;
-`internal/healthpath` additionally accepts a relative path such as `healthz` and keeps `/health`
+`Health.Path` defaults to `/health` through its tag, so `health: {enabled: true}` is enough.
+The path normalizer additionally accepts a relative path such as `healthz` and keeps `/health`
 as the fallback for configs built in code that leave the path empty.
 
 `Config.Setup()` applies `DefaultConfig` to a zero `Config`, propagates `Config.Name` and then
@@ -371,12 +371,12 @@ server, _ := rest.NewServer(conf,
 |--------|--------|
 | `WithCORS(origins ...string)` | Allow the given origins (all origins when empty, no credentials). Entries with a scheme match exactly; a scheme-less host also allows its subdomains |
 | `WithCORSHeaders(headers ...string)` | Add allowed request headers to preflight responses; it only configures them, CORS still has to be enabled with `WithCORS` |
-
-`rest.WithCORS*` only mount `resthandler.NewCORSHandler` (`CORSConfig{Origins, Headers}`) at the front of the chain; mount that handler directly with `server.Use` when a `rest.Server` is not used. Preflight requests are answered before the built-in middleware runs. `WithCORSHeaders` prepends a handler built with `CORSConfig{Headers: ...}` and mounted through `AppendHeaders`, which the CORS handler merges into one `Access-Control-Allow-Headers` value, so the option order does not matter. Use `WithNotFoundHandler` when a custom 404 body is needed.
 | `WithAuth(secret string, opts ...handler.AuthOption)` | Require a bearer token signed with `secret` on every request. `AuthOption` adds a previous secret, skip paths, a rejection callback and a token extractor |
 | `WithRateLimit(limiter ratelimit.Limiter)` | Apply a rate limiter to every request |
 | `WithBreaker(br breaker.Breaker)` | Wrap the server with a circuit breaker |
 | `WithNotFoundHandler(h http.Handler)` / `WithNotAllowedHandler(h http.Handler)` | Custom 404 / 405 handlers as options (same as `SetNotFoundHandler` / `SetNotAllowedHandler`) |
+
+`rest.WithCORS*` only mount `resthandler.NewCORSHandler` (`CORSConfig{Origins, Headers}`) at the front of the chain; mount that handler directly with `server.Use` when a `rest.Server` is not used. Preflight requests are answered before the built-in middleware runs. `WithCORSHeaders` prepends a handler built with `CORSConfig{Headers: ...}` and mounted through `AppendHeaders`, which the CORS handler merges into one `Access-Control-Allow-Headers` value, so the option order does not matter.
 
 A real preflight (`OPTIONS` with both `Origin` and `Access-Control-Request-Method`) is answered
 with 204 before reaching a route. Plain `OPTIONS` requests still reach the route handler, so custom
@@ -527,8 +527,8 @@ type Org struct {
 
 Decoding is followed by validation, in this order:
 
-1. `binding` struct tags, evaluated by `go-playground/validator`
-   (`rest/internal/binding.Validator` can be replaced)
+1. `binding` struct tags, evaluated by `go-playground/validator` inside `rest`
+   (the validator is fixed; application code cannot swap it)
 2. `Validate() error` on the destination, for rules tags cannot express
 
 ```go
@@ -597,7 +597,7 @@ server.Use(resthandler.NewRateLimitHandler(ratelimit.NewTokenBucket(100, 200)).H
 | Handler | Behaviour |
 |---------|-----------|
 | `NewRecoveryHandler(RecoveryConfig)` | Recovers panics → 500, re-panics `http.ErrAbortHandler`; when the response is already committed it aborts the connection instead of hiding the truncation behind a clean 200 |
-| `NewRequestIDHandler(RequestIDConfig)` | Keeps a safe `X-Request-ID` or generates a UUID; `resthandler.RequestIDFromContext(ctx)` reads it from the request context. Importing `rest/handler` also registers a `logger` context extractor, so every `logger.XxxCtx` call carries `request_id` automatically |
+| `NewRequestIDHandler(RequestIDConfig)` | Keeps a safe `X-Request-ID` or generates a UUID; `resthandler.RequestIDFromContext(ctx)` reads it from the request context. Importing `rest/handler` also registers a `logger` context extractor, so every `...Ctx` logger call carries `request_id` automatically |
 | `NewTraceHandler(TraceConfig)` | OTel server span; `Name` (service.name attribute), `IgnorePaths` |
 | `NewLogHandler(LogConfig, logger)` | Access log via `core/logger`; `SkipPaths`. The service name comes from the logger's `app` field, so it is configured once |
 | `NewMaxConnsHandler(MaxConnsConfig)` | Cap in-flight requests → 503 |

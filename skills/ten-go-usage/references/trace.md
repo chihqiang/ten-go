@@ -14,7 +14,7 @@ API for propagating and recording trace context between services.
 - **gRPC / HTTP propagation**: trace context is injected/extracted automatically between gRPC
   metadata and HTTP headers
 - **Config-driven**: Config defines defaults with `default` struct tags, following the conf standard
-- **Logger integration**: registers a context extractor so `logger.XxxCtx` automatically carries
+- **Logger integration**: registers a context extractor so the `logger` `...Ctx` methods automatically carry
   `trace_id`/`span_id`
 - **Resource management**: supports adding custom resource attributes (service name, environment, etc.)
 - **Global singleton**: `StartAgent` manages the lifecycle with a lock plus `currentAgent`;
@@ -51,7 +51,7 @@ func main() {
     defer span.End()
 
     traceID := trace.TraceIDFromContext(ctx)
-    // logger.XxxCtx carries trace_id / span_id automatically (importing trace wires up the extractor)
+    // the ...Ctx logger methods carry trace_id / span_id automatically (importing trace wires up the extractor)
     logger.InfoCtx(ctx, "handle", logger.String("handler", "main"))
 }
 ```
@@ -185,20 +185,12 @@ ctx, spanContext := trace.ExtractHeader(r.Context(), r.Header)
 The HTTP server tracing middleware lives in `rest/handler` as `NewTraceHandler`. It extracts the
 upstream span context (W3C traceparent), creates a server span named after the matched route
 template (for example `GET /users/{id}`) with method/path/status attributes, and injects the
-context so downstream code can correlate `trace_id`:
+context so downstream code can correlate `trace_id`.
+
+With a `rest.Server`, enable it through `rest.Config.Middlewares.Trace`: `NewServer` starts the
+agent, and `Server.Register` adds it to the `core/service.ServiceGroup`:
 
 ```go
-import resthandler "github.com/chihqiang/ten-go/rest/handler"
-
-server.Use(resthandler.NewTraceHandler(resthandler.TraceConfig{Enabled: true}).Handle)
-server.Use(resthandler.NewTraceHandler(resthandler.TraceConfig{ // skip probes, tag the service
-    Enabled:     true,
-    IgnorePaths: []string{"/health*", "/metrics/*"},
-    Config:      trace.Config{Name: "my-service"},
-}).Handle)
-
-// or let rest configure and start the agent; trace.Config is embedded, so its
-// keys (name, endpoint, batcher, ...) are written next to enabled/ignorePaths
 conf.Middlewares.Trace = resthandler.TraceConfig{
     Enabled:     true,
     IgnorePaths: []string{"/health*"},
@@ -214,9 +206,24 @@ server.Register(sg) // HTTP server + internal trace agent service
 sg.Start()
 ```
 
-When using the handler without `rest.Server`, start the agent yourself with
-`trace.StartAgent(...)` and call `trace.StopAgent()` during application shutdown. `rest.Server`
-registers its own private agent service through `Server.Register`.
+Mounting the handler yourself is only useful when the agent is started separately; `server.Use`
+runs it after the built-in middleware chain, so limits/timeouts/recovery responses are outside
+the span:
+
+```go
+import resthandler "github.com/chihqiang/ten-go/rest/handler"
+
+trace.StartAgent(trace.Config{Name: "my-service", Endpoint: "localhost:4317"})
+defer trace.StopAgent()
+
+server.Use(resthandler.NewTraceHandler(resthandler.TraceConfig{
+    Enabled:     true,
+    IgnorePaths: []string{"/health*", "/metrics/*"},
+}).Handle)
+```
+
+Without a `rest.Server`, start the agent yourself with `trace.StartAgent(...)` and call
+`trace.StopAgent()` during application shutdown.
 
 ### Attributes
 
@@ -274,7 +281,6 @@ import (
 func main() {
     logInstance := logger.New(logger.Config{Level: "info", ServiceName: "demo"})
     logger.SetGlobal(logInstance)
-    // the ILogger interface has no Close (Close exists only on the *Logger concrete type);
     // flush buffers with the package-level Sync before exiting
     defer logger.Sync()
 

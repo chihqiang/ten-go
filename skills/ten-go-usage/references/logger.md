@@ -113,9 +113,11 @@ error/severe logs to stderr. Caller information is always included.
 
 ### Log levels
 
-`Config.Level` accepts the strings `debug`, `info`, `error` and `severe`; `warn` is accepted as an
-extension. `severe` maps to `logger.FatalLevel`, because fatal entries are the ones routed to
-`severe.log`. The exported `logger.DebugLevel`, `InfoLevel`, `WarnLevel`, `ErrorLevel`,
+`Config.Level` accepts the strings `debug`, `info`, `error` and `severe` (the values allowed by the
+conf `options` tag). The level parser also recognizes `warn`/`warning`, `dpanic`, `panic` and
+`fatal` when the value is set in code, but a config file validated by `conf` rejects values
+outside the four above. `severe` maps to `logger.FatalLevel`, because fatal entries are the ones
+routed to `severe.log`. The exported `logger.DebugLevel`, `InfoLevel`, `WarnLevel`, `ErrorLevel`,
 `DPanicLevel`, `PanicLevel` and `FatalLevel` constants remain available for code that compares
 levels internally.
 
@@ -158,6 +160,7 @@ type ILogger interface {
     FatalfCtx(ctx context.Context, format string, args ...any)
 
     Sync() error
+    Close() error
 }
 ```
 

@@ -95,7 +95,7 @@ sg := service.NewServiceGroup()
 // - plain functions with no stop capability, or that handle the exit signal themselves, use
 //   service.WithStart
 server.Register(sg)                               // HTTP service + trace agent
-sg.Add(service.WithStart(func() { _ = consumer.Run() })) // Redis consumer (asynq)
+sg.Add(service.WithStart(func() { _ = consumer.Run() })) // asynq Run owns its own signal handling
 sg.Add(service.WithStart(func() { cronTick() }))  // cron job
 
 // start concurrently, blocking until all of them exit
@@ -171,7 +171,7 @@ which triggers `Stop`.
 
 ## Panic handling
 
-Panics never crash the program; they are all recorded through the global `logger`.
+Panics inside `Start` and `Stop` never crash the program; they are recovered and recorded through the global `logger`.
 
 ### Panic in Start
 

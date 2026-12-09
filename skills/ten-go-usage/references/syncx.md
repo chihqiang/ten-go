@@ -152,10 +152,10 @@ var config = syncx.NewOnceValue(func() *Config {
 cfg := config.Get()
 
 // with an error
-var conn = syncx.NewOnceError(func() (*sql.DB, error) {
-    return sql.Open("mysql", dsn) // connected only once
+var client = syncx.NewOnceError(func() (*redisx.Client, error) {
+    return redisx.New(redisx.Config{Addr: "127.0.0.1:6379"}) // connected only once
 })
-db, err := conn.Get()
+rds, err := client.Get()
 ```
 
 ## Channel helpers
