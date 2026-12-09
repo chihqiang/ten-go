@@ -183,7 +183,7 @@ The interface stores values as `any`, so callers don't need to instantiate a cac
 
 - **In-memory cache (MemCache)**: `Set` stores the original object, so `Get`/`Take` return the same type that was stored and you can assert directly, e.g. `v.(*User)`.
 - **Redis cache (RedisCache)**: values are stored as serialized JSON, and since `Get` cannot know the target type it always deserializes into `map[string]any` (numbers are `json.Number`, not `float64`); to get a concrete struct back, use `json.Marshal(got)` followed by `json.Unmarshal` into the target type, or use `GetAs[T]` directly.
-- Scalars (string/int/bool, etc.) can be used as returned, with no extra handling.
+- Strings and bools round-trip as-is; integers come back as `int` on MemCache and `json.Number` on RedisCache, so use `GetAs[int]` when the backend may change.
 
 > The differences above mean that **code which type-asserts the result of `Get` is not portable across backends**.
 > If the same business code needs to switch between the two backends, use `GetAs[T]` consistently:

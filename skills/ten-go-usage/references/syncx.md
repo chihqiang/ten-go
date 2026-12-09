@@ -66,7 +66,8 @@ val, err := sf.DoCtx(ctx, "user:123", func(ctx context.Context) (string, error) 
 ## ConcurrentMap
 
 A generic sharded lock map with 32 shards by default, giving better concurrency than a single
-global lock.
+global lock. `syncx.NewConcurrentMapWithSize[K, V](shardCount)` picks another shard count
+(a power of two; values below 1 are clamped to 1).
 
 ```go
 m := syncx.NewConcurrentMap[string, int]()
@@ -152,10 +153,10 @@ var config = syncx.NewOnceValue(func() *Config {
 cfg := config.Get()
 
 // with an error
-var conn = syncx.NewOnceError(func() (*sql.DB, error) {
-    return sql.Open("mysql", dsn) // connected only once
+var client = syncx.NewOnceError(func() (*redisx.Client, error) {
+    return redisx.New(redisx.Config{Addr: "127.0.0.1:6379"}) // connected only once
 })
-db, err := conn.Get()
+rds, err := client.Get()
 ```
 
 ## Channel helpers

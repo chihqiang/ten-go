@@ -111,11 +111,17 @@ File mode writes `access.log`, `error.log` and `severe.log` under `Path`; volume
 under `Path/<ServiceName>/<hostname>/`. Console mode writes access logs to stdout and
 error/severe logs to stderr. Caller information is always included.
 
+The `Mode`, `Encoding` and `Rotation` string values are also exported as constants:
+`logger.ModeConsole`, `logger.ModeFile`, `logger.ModeVolume`, `logger.JSONEncoding`,
+`logger.ConsoleEncoding`, `logger.RotationDaily` and `logger.RotationSize`.
+
 ### Log levels
 
-`Config.Level` accepts the strings `debug`, `info`, `error` and `severe`; `warn` is accepted as an
-extension. `severe` maps to `logger.FatalLevel`, because fatal entries are the ones routed to
-`severe.log`. The exported `logger.DebugLevel`, `InfoLevel`, `WarnLevel`, `ErrorLevel`,
+`Config.Level` accepts the strings `debug`, `info`, `error` and `severe` (the values allowed by the
+conf `options` tag). The level parser also recognizes `warn`/`warning`, `dpanic`, `panic` and
+`fatal` when the value is set in code, but a config file validated by `conf` rejects values
+outside the four above. `severe` maps to `logger.FatalLevel`, because fatal entries are the ones
+routed to `severe.log`. The exported `logger.DebugLevel`, `InfoLevel`, `WarnLevel`, `ErrorLevel`,
 `DPanicLevel`, `PanicLevel` and `FatalLevel` constants remain available for code that compares
 levels internally.
 
@@ -158,6 +164,7 @@ type ILogger interface {
     FatalfCtx(ctx context.Context, format string, args ...any)
 
     Sync() error
+    Close() error
 }
 ```
 
@@ -235,6 +242,8 @@ l := logger.New(logger.Config{
 })
 logger.SetGlobal(l)
 ```
+
+`logger.ReplaceGlobal(cfg)` builds a logger from `cfg` and installs it in one step; `logger.GetGlobal()` returns the current instance.
 
 > **Buffering**: entries are written through an internal `bufio.Writer` per sink (access / error / severe) and flushed when the 64 KiB buffer fills, once per second by the background flusher, and on `Sync` / `Close`. `Panic`/`Fatal` entries flush immediately before the process panics or exits. Because of the periodic flush, `logger.Info(...)` is visible in the file within about a second even without `Sync`, but always call `Sync` before exit or when a test asserts on file contents.
 

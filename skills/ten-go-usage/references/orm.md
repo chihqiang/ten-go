@@ -100,6 +100,8 @@ db, err := orm.New(orm.Config{
 | `SingularTable` | `bool` | `false` | Whether to use singular table names |
 | `TranslateError` | `bool` | `false` | Return `gorm.ErrDuplicatedKey` / `gorm.ErrForeignKeyViolated` for constraint violations; GORM replaces the driver error, so the original message is lost. Prefer `IsDuplicatedKey` / `IsForeignKeyViolation` when the message must be kept |
 
+Driver constants: `orm.DriverMySQL`, `orm.DriverPostgres`, `orm.DriverSQLite`.
+
 ### Log levels
 
 ```go
@@ -126,15 +128,15 @@ db := orm.MustNew(cfg)
 ```go
 // MySQL
 db, err := orm.NewMySQL(cfg)
-db := orm.MustNewMySQL(cfg)
+// or: db := orm.MustNewMySQL(cfg)
 
 // PostgreSQL
-db, err := orm.NewPostgres(cfg)
-db := orm.MustNewPostgres(cfg)
+db, err = orm.NewPostgres(cfg)
+// or: db = orm.MustNewPostgres(cfg)
 
 // SQLite
-db, err := orm.NewSQLite(cfg)
-db := orm.MustNewSQLite(cfg)
+db, err = orm.NewSQLite(cfg)
+// or: db = orm.MustNewSQLite(cfg)
 ```
 
 ### Driver object
@@ -252,13 +254,12 @@ func main() {
         ServiceName: "myapp",
     })
     logger.SetGlobal(l)
-    // The ILogger interface has no Close (Close is only on the concrete *Logger type);
     // flush the buffer with the package-level Sync before the global instance exits
     defer logger.Sync()
 
     // ORM logs are bridged to logger automatically
     db := orm.MustNewSQLite(orm.Config{
-        Database: ":memory:",
+        Database: "", // isolated in-memory database
         LogLevel: orm.LogInfo, // output SQL logs
     })
 
@@ -272,7 +273,7 @@ func main() {
 ```go
 db, err := orm.New(orm.Config{
     Driver:      orm.DriverSQLite,
-    Database:    ":memory:",
+    Database:    "", // isolated in-memory database
     TablePrefix: "t_",      // table name prefix
     SingularTable: true,    // singular table names
 })
@@ -351,14 +352,13 @@ func main() {
         ServiceName: "demo",
     })
     logger.SetGlobal(logInstance)
-    // The ILogger interface has no Close (Close is only on the concrete *Logger type);
     // flush the buffer with the package-level Sync before exiting
     defer logger.Sync()
 
     // create the database connection
     db := orm.MustNewSQLite(orm.Config{
-        Database:  ":memory:",
-        LogLevel:  orm.LogInfo,
+        Database:   "", // isolated in-memory database
+        LogLevel:   orm.LogInfo,
         TablePrefix: "t_",
     })
     defer func() { _ = orm.Close(db) }()
