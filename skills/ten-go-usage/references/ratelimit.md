@@ -82,6 +82,11 @@ chain := ratelimit.NewChain(memTB, redisSW)
 if chain.Allow() { /* both limiters passed */ }
 ```
 
+`NewChain` returns a `*ratelimit.Chain`, which itself implements `Limiter`, so chains can be
+nested or passed to `resthandler.NewRateLimitHandler`. Do not put a `Concurrency` limiter inside
+a chain: `Concurrency.Allow` increments its counter, and a later limiter rejecting the request
+does not release it.
+
 ## HTTP rate limiting middleware
 
 `rest/handler.NewRateLimitHandler(limiter)` wraps any `Limiter` from this package; mounting the

@@ -187,7 +187,7 @@ srv, err := ws.New(ws.Config{}, handler)
 | Option | Description |
 | ------ | ------ |
 | `WithLogger(l logger.ILogger)` | Set the logger; defaults to `logger.GetGlobal()` |
-| `WithRedisClient(client)` | Set the Redis client (used for Redis rooms) |
+| `WithRedisClient(client)` | Set the Redis client (used for Redis rooms); `ws.RedisClient` is an alias of `redis.UniversalClient`, so `redisx.Client.Client()` works |
 | `WithPubSub(ps)` | Set a custom PubSub implementation (used for cluster broadcast) |
 | `WithCheckOrigin(fn)` | Set the Origin check function; the default is gorilla/websocket's same-origin check (a cross-origin handshake is rejected with 403) |
 | `WithSubprotocols(protocols...)` | Set the subprotocol negotiation list |
@@ -221,7 +221,7 @@ clients := room.GetClients("room1") // list the connection IDs inside a room
 
 ```go
 // connection info
-id := conn.ID()                 // unique connection ID
+id := conn.ID()                 // ws.ConnID (uint64), globally unique in a cluster
 srv := conn.Server()            // the owning server
 addr := conn.RemoteAddr()       // client address
 req := conn.Request()           // the original HTTP request (read-only)
@@ -294,6 +294,9 @@ h.Handle("join", func(conn *ws.Conn, data json.RawMessage) {
 // create an event
 e, err := ws.NewEvent("chat", map[string]string{"msg": "hello"})
 // => {"type":"chat","data":{"msg":"hello"}}
+
+// same, panicking on a non-serializable payload
+e = ws.MustNewEvent("chat", map[string]string{"msg": "hello"})
 
 // send through a connection
 conn.Emit("chat", map[string]string{"msg": "hello"})
@@ -451,7 +454,9 @@ Cluster deployment has to solve two problems:
        NodeID:   1, // different per instance
    }, handler, ws.WithRedisClient(rds.Client()))
 
-   // a custom implementation can also be injected with WithPubSub
+   // a custom implementation can also be injected with WithPubSub;
+   // ws.NewRedisPubSub(client) is the built-in PubSub, and
+   // ws.NewClusterHandler(server, nodeID, pubSub) wires a custom one
    customSrv := ws.MustNew(ws.Config{
        NodeID: 1,
    }, handler, ws.WithPubSub(myPubSub))

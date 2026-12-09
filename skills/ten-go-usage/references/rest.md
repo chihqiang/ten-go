@@ -238,7 +238,7 @@ server, _ := rest.NewServer(cfg.Config, rest.WithAuth(cfg.Auth.Secret,
 ))
 ```
 
-`handler.AuthOption` values apply on top of the config, so they work with `WithAuth` and
+`resthandler.AuthOption` values apply on top of the config, so they work with `WithAuth` and
 `NewAuthHandler` alike:
 
 | Auth option | Effect |
@@ -374,7 +374,7 @@ server, _ := rest.NewServer(conf,
 | `WithCORSHeaders(headers ...string)` | Add allowed request headers to preflight responses; it only configures them, CORS still has to be enabled with `WithCORS` |
 | `WithMiddleware(mw ...chain.Middleware)` | Append middleware after the configured chain (same effect as `server.Use`) |
 | `WithLogger(l logger.ILogger)` | Inject a pre-built logger; it is used by the access log but not installed as the global logger |
-| `WithAuth(secret string, opts ...handler.AuthOption)` | Require a bearer token signed with `secret` on every request. `AuthOption` adds a previous secret, skip paths, a rejection callback and a token extractor |
+| `WithAuth(secret string, opts ...resthandler.AuthOption)` | Require a bearer token signed with `secret` on every request. `AuthOption` adds a previous secret, skip paths, a rejection callback and a token extractor |
 | `WithRateLimit(limiter ratelimit.Limiter)` | Apply a rate limiter to every request |
 | `WithBreaker(br breaker.Breaker)` | Wrap the server with a circuit breaker |
 | `WithNotFoundHandler(h http.Handler)` / `WithNotAllowedHandler(h http.Handler)` | Custom 404 / 405 handlers as options (same as `SetNotFoundHandler` / `SetNotAllowedHandler`) |
@@ -399,7 +399,7 @@ server.AddRoute(rest.Route{
 | Option | Effect |
 |--------|--------|
 | `WithRouteMiddleware(mw ...chain.Middleware)` | Wrap only this route handler |
-| `WithRouteAuth(secret string, opts ...handler.AuthOption)` | Require a bearer token signed with `secret`, with the same options as `WithAuth` |
+| `WithRouteAuth(secret string, opts ...resthandler.AuthOption)` | Require a bearer token signed with `secret`, with the same options as `WithAuth` |
 
 ## Responses
 

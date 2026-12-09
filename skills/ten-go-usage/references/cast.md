@@ -87,6 +87,7 @@ func main() {
 | ------ | ------ |
 | `ToIntSlice(v any) []int` | Convert to []int; supports comma-separated strings |
 | `ToStringSlice(v any) []string` | Convert to []string; supports comma-separated strings |
+| `ToIntSliceE` / `ToStringSliceE` | Error-returning variants of the slice conversions |
 
 ### Generic conversion
 

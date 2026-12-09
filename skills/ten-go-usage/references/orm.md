@@ -100,6 +100,8 @@ db, err := orm.New(orm.Config{
 | `SingularTable` | `bool` | `false` | Whether to use singular table names |
 | `TranslateError` | `bool` | `false` | Return `gorm.ErrDuplicatedKey` / `gorm.ErrForeignKeyViolated` for constraint violations; GORM replaces the driver error, so the original message is lost. Prefer `IsDuplicatedKey` / `IsForeignKeyViolation` when the message must be kept |
 
+Driver constants: `orm.DriverMySQL`, `orm.DriverPostgres`, `orm.DriverSQLite`.
+
 ### Log levels
 
 ```go

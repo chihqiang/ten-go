@@ -81,7 +81,7 @@ There are no mandatory dependencies between modules; import what you use — a m
 > ⚠️ Exception at package granularity: the peer implementations in `storage` (three cloud SDKs),
 > `orm` (three drivers) and `trace` (four exporter kinds) are bundled into a single package, so
 > **you cannot pick just one** — importing `orm` and using only MySQL still compiles in the
-> postgres / sqlite drivers (consumer `go.sum` 8 lines → 56 lines, binary 2.5M → 7.5M).
+> postgres / sqlite drivers, so the consumer's `go.sum` and binary size grow accordingly.
 > If artifact size matters (container images, cold starts), bypass the wrapper and use
 > `gorm.io/driver/*`, `go.opentelemetry.io/otel/exporters/*` or the cloud vendors' official SDKs directly.
 

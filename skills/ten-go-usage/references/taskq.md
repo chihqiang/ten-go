@@ -69,6 +69,9 @@ func main() {
 }
 ```
 
+`taskq.MarshalPayload(v)` / `taskq.UnmarshalPayload(task, &v)` are the JSON helpers used by
+`EnqueuePayload` and inside handlers.
+
 ## Configuration
 
 ```go

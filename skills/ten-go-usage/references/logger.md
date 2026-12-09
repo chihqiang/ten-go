@@ -111,6 +111,10 @@ File mode writes `access.log`, `error.log` and `severe.log` under `Path`; volume
 under `Path/<ServiceName>/<hostname>/`. Console mode writes access logs to stdout and
 error/severe logs to stderr. Caller information is always included.
 
+The `Mode`, `Encoding` and `Rotation` string values are also exported as constants:
+`logger.ModeConsole`, `logger.ModeFile`, `logger.ModeVolume`, `logger.JSONEncoding`,
+`logger.ConsoleEncoding`, `logger.RotationDaily` and `logger.RotationSize`.
+
 ### Log levels
 
 `Config.Level` accepts the strings `debug`, `info`, `error` and `severe` (the values allowed by the

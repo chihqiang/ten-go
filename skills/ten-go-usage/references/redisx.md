@@ -143,6 +143,7 @@ keys, cursor, err := client.Scan(ctx, 0, "user:*", 100)
 
 ```go
 // Try to acquire the lock (non-blocking).
+// Client.Locker returns a *LockAcquirer; LockOption configures TTL/auto-renew.
 // ctx controls acquisition only: with WithAutoRenew the lock keeps being renewed
 // after ctx is cancelled, until Unlock is called. Callers must Unlock.
 lock, err := client.Locker("resource:1", 10*time.Second).TryLock(ctx)

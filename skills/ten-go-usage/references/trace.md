@@ -132,12 +132,12 @@ The two have different semantics, so do not substitute one for the other:
 | `WithSampler(0)` | Created normally | Not sampled | Keep being reported (`ParentBased`) |
 | `Disabled: true` | Not created | — | Not reported |
 
-| Exporter type | Description | Endpoint example |
-|------|------|---------------|
-| `otlpgrpc` | OTLP gRPC export (default) | `localhost:4317` |
-| `otlphttp` | OTLP HTTP export | `localhost:4318` |
-| `zipkin` | Zipkin export | `http://localhost:9411/api/v2/spans` |
-| `file` | Output to a file | `/var/log/trace.log` |
+| Constant | Value | Description | Endpoint example |
+|------|------|------|---------------|
+| `trace.BatcherOTLPGRPC` | `otlpgrpc` | OTLP gRPC export (default) | `localhost:4317` |
+| `trace.BatcherOTLPHTTP` | `otlphttp` | OTLP HTTP export | `localhost:4318` |
+| `trace.BatcherZipkin` | `zipkin` | Zipkin export | `http://localhost:9411/api/v2/spans` |
+| `trace.BatcherFile` | `file` | Output to a file | `/var/log/trace.log` |
 
 ## API
 
@@ -147,12 +147,20 @@ The two have different semantics, so do not substitute one for the other:
 trace.StartAgent(cfg)  // start (global singleton)
 trace.StopAgent()      // stop (call before the program exits)
 
+// start only when none is running; true means this call started the agent
+started := trace.EnsureAgent(cfg)
+running := trace.IsAgentRunning()
+
 ctx, span := trace.StartSpan(ctx, "op") // create and start a span
 defer span.End()
 
 tracer  := trace.TracerFromContext(ctx) // get the tracer from the context
 traceID := trace.TraceIDFromContext(ctx) // trace id (for correlating logs)
 spanID  := trace.SpanIDFromContext(ctx)
+
+// move a span context between contexts manually
+sc := trace.SpanContextFromContext(ctx)
+ctx = trace.ContextWithSpanContext(ctx, sc)
 ```
 
 ### gRPC propagation
@@ -228,7 +236,7 @@ Without a `rest.Server`, start the agent yourself with `trace.StartAgent(...)` a
 ### Attributes
 
 Wraps the `attribute` package, so `go.opentelemetry.io/otel/attribute` never needs to be imported
-directly:
+directly. Each helper returns a `trace.Attr`, and `WithAttributes` accepts them variadically:
 
 ```go
 trace.AttrString("key", "value")       // string
