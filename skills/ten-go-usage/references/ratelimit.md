@@ -32,18 +32,18 @@ Tokens are generated at a fixed rate and consumed by requests, allowing burst tr
 
 ```go
 // --- In-memory ---
-tb := ratelimit.NewTokenBucket(100, 200) // 100 QPS, burst 200
+memTB := ratelimit.NewTokenBucket(100, 200) // 100 QPS, burst 200
 
 // --- Redis (shared across instances) ---
 rds := redisx.MustNew(redisx.Config{Addr: "127.0.0.1:6379"})
 client := rds.Client() // *redis.Client, implements ratelimit.RedisClient
-tb := ratelimit.NewRedisTokenBucket(client, "rate:tb", 100, 200)
+redisTB := ratelimit.NewRedisTokenBucket(client, "rate:tb", 100, 200)
 
-// Usage
-if tb.Allow() { /* request allowed */ }
+// Usage (both implement ratelimit.Limiter)
+if memTB.Allow() { /* request allowed */ }
 
 // With context (the Redis variants support timeout/cancellation)
-ok, err := tb.AllowContext(ctx)
+ok, err := redisTB.AllowContext(ctx)
 ```
 
 ### Sliding window
@@ -51,10 +51,10 @@ ok, err := tb.AllowContext(ctx)
 Allows at most N requests within a given time window:
 
 ```go
-sw := ratelimit.NewSlidingWindow(100, time.Second)                    // in-memory: 100 per second
-sw := ratelimit.NewRedisSlidingWindow(client, "rate:sw", 100, time.Second) // Redis
+memSW := ratelimit.NewSlidingWindow(100, time.Second)                    // in-memory: 100 per second
+redisSW := ratelimit.NewRedisSlidingWindow(client, "rate:sw", 100, time.Second) // Redis
 
-if sw.Allow() { /* request allowed */ }
+if memSW.Allow() { /* request allowed */ }
 ```
 
 ### Concurrency limit
@@ -176,6 +176,7 @@ type Limiter interface {
 Switch storage backends freely via `StoreType`:
 
 ```go
+// client := redisx.MustNew(redisx.Config{Addr: ...}).Client()
 limiter := ratelimit.NewTokenBucketWithStore(
     ratelimit.StoreRedis,            // or ratelimit.StoreMemory
     client,                           // Redis client (nil for Memory)

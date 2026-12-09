@@ -79,6 +79,9 @@ client, err := redisx.New(redisx.Config{
 
 // create a client (panics on error, suited to global initialization)
 client := redisx.MustNew(redisx.Config{Addr: "127.0.0.1:6379"})
+
+// raw go-redis client for APIs that take one (ratelimit, ws, cache, ...)
+raw := client.Client() // *redis.Client
 ```
 
 ### Basic operations

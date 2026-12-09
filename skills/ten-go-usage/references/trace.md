@@ -57,7 +57,7 @@ func main() {
 ```
 
 > Automatic instrumentation on the HTTP server: `resthandler.NewTraceHandler`; enable it through
-> `rest.MiddlewaresConf.Trace` or mount it before the access log so logs carry `trace_id`.
+> `rest.Config.Middlewares.Trace`, which also places it before the access log so logs carry `trace_id`.
 
 ## Configuration
 

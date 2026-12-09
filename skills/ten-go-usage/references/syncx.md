@@ -66,7 +66,8 @@ val, err := sf.DoCtx(ctx, "user:123", func(ctx context.Context) (string, error) 
 ## ConcurrentMap
 
 A generic sharded lock map with 32 shards by default, giving better concurrency than a single
-global lock.
+global lock. `syncx.NewConcurrentMapWithSize[K, V](shardCount)` picks another shard count
+(a power of two; values below 1 are clamped to 1).
 
 ```go
 m := syncx.NewConcurrentMap[string, int]()

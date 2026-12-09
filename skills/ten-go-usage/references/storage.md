@@ -174,7 +174,7 @@ s, err := storage.New(storage.Config{
 })
 
 // or create directly
-s, err := storage.NewLocal(&storage.LocalConfig{
+s, err = storage.NewLocal(&storage.LocalConfig{
     RootDir: "./data/storage",
 })
 
@@ -221,7 +221,7 @@ s, err := storage.New(storage.Config{
 })
 
 // or create directly
-s, err := storage.NewOSS(&storage.OSSConfig{
+s, err = storage.NewOSS(&storage.OSSConfig{
     Endpoint:        "oss-cn-hangzhou.aliyuncs.com",
     AccessKeyID:     "your-access-key-id",
     AccessKeySecret: "your-access-key-secret",
@@ -258,7 +258,7 @@ s, err := storage.New(storage.Config{
 })
 
 // or create directly
-s, err := storage.NewCOS(&storage.COSConfig{
+s, err = storage.NewCOS(&storage.COSConfig{
     BucketURL: "https://bucket-name.cos.ap-beijing.myqcloud.com",
     SecretID:  "your-secret-id",
     SecretKey: "your-secret-key",
@@ -306,7 +306,7 @@ s, err := storage.New(storage.Config{
 })
 
 // or create directly
-s, err := storage.NewKODO(&storage.KODOConfig{
+s, err = storage.NewKODO(&storage.KODOConfig{
     AccessKey: "your-access-key",
     SecretKey: "your-secret-key",
     Bucket:    "your-bucket",

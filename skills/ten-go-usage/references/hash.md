@@ -105,10 +105,10 @@ sha512sum, err := hash.FileSHA512("/path/to/file")
 sig := hash.HMACSHA256String("secret-key", "hello world")
 
 // byte-slice key
-sig := hash.HMACSHA256([]byte("secret-key"), []byte("hello world"))
+// sig := hash.HMACSHA256([]byte("secret-key"), []byte("hello world"))
 
 // generic HMAC
-sig := hash.HMACHex(sha256.New, []byte("key"), []byte("data"))
+// sig := hash.HMACHex(sha256.New, []byte("key"), []byte("data"))
 ```
 
 ### AES-GCM encryption

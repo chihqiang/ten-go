@@ -89,10 +89,11 @@ There are no mandatory dependencies between modules; import what you use — a m
 
 ```go
 type Config struct {
-    Host    string `json:",default=0.0.0.0"`
-    Port    int    `json:",default=8080,range=[1:65535]"`
-    LogMode string `json:",options=[file,console]"`
-    Verbose bool   `json:",optional"`
+    rest.Config
+    App   string        `json:"app,default=my-service"`
+    DB    orm.Config    `json:"db"`
+    Redis redisx.Config `json:"redis"`
+    Token token.Config  `json:"token"`
 }
 
 var cfg Config
@@ -111,15 +112,15 @@ logger.SetGlobal(logger.New(logger.Config{Level: "info", ServiceName: "my-servic
 defer logger.Sync()
 
 // 2. Database
-db := orm.MustNew(orm.Config{Driver: orm.DriverMySQL, Host: cfg.Host, ...})
+db := orm.MustNew(cfg.DB)
 defer orm.Close(db)
 
 // 3. Redis
-client := redisx.MustNew(redisx.Config{Addr: cfg.RedisAddr, KeyPrefix: "myapp"})
+client := redisx.MustNew(cfg.Redis)
 defer client.Close()
 
 // 4. JWT (used by the auth middleware)
-parser := token.NewParser(token.Config{Secret: cfg.JWTSecret})
+parser := token.NewParser(cfg.Token)
 
 // 5. Distributed tracing (optional). With rest, configure the agent on the
 // trace middleware (trace.Config is embedded, so its keys sit next to enabled).
@@ -127,7 +128,7 @@ parser := token.NewParser(token.Config{Secret: cfg.JWTSecret})
 // cfg.Name = "my-service"
 // cfg.Middlewares.Trace = resthandler.TraceConfig{
 //     Enabled: true,
-//     Config:  trace.Config{Endpoint: cfg.OtelEndpoint},
+//     Config:  trace.Config{Endpoint: "localhost:4317"},
 // }
 // For non-rest programs use trace.StartAgent(...) + defer trace.StopAgent().
 ```
@@ -177,10 +178,10 @@ server.Group("/api").AddRoute(rest.Route{
 
 ```go
 // config-driven (defaults in rest.Config / DefaultConfig), set before NewServer
-conf := rest.DefaultConfig()
-conf.Middlewares.Timeout = resthandler.TimeoutConfig{Enabled: true, Timeout: 5 * time.Second}
-conf.Middlewares.MaxConns = resthandler.MaxConnsConfig{Enabled: true, Limit: 200}
-conf.Middlewares.Trace = resthandler.TraceConfig{
+srvConf := rest.DefaultConfig()
+srvConf.Middlewares.Timeout = resthandler.TimeoutConfig{Enabled: true, Timeout: 5 * time.Second}
+srvConf.Middlewares.MaxConns = resthandler.MaxConnsConfig{Enabled: true, Limit: 200}
+srvConf.Middlewares.Trace = resthandler.TraceConfig{
 	Enabled: true,
 	Config:  trace.Config{Endpoint: "localhost:4317"}, // agent starts with the server
 }
@@ -191,7 +192,7 @@ server.Use(resthandler.NewBreakerHandler(br).Handle)                            
 
 // per-route auth
 server.Group("/admin").Use(resthandler.NewAuthHandler(
-	resthandler.AuthConfig{Secret: cfg.JWTSecret},
+	resthandler.AuthConfig{Secret: cfg.Token.Secret},
 ).Handle)
 ```
 

@@ -335,6 +335,7 @@ Authentication, rate limits and breakers are only applied where explicitly mount
 | `Shutdown(ctx)` / `Stop()` / `Close()` | Graceful / graceful-with-timeout / immediate shutdown |
 | `AddService(service.Service)` | Add an auxiliary lifecycle service (the configured trace agent is added automatically) |
 | `Register(*service.ServiceGroup)` | Add the HTTP server and all auxiliary services to a group |
+| `PrintRoutes(io.Writer)` / `Routes()` | Dump the registered routes as an aligned table / return a copy of the route list |
 | `Addr()`, `Router()`, `ServeHTTP` | Introspection and `httptest` usage |
 
 ```go
@@ -371,6 +372,8 @@ server, _ := rest.NewServer(conf,
 |--------|--------|
 | `WithCORS(origins ...string)` | Allow the given origins (all origins when empty, no credentials). Entries with a scheme match exactly; a scheme-less host also allows its subdomains |
 | `WithCORSHeaders(headers ...string)` | Add allowed request headers to preflight responses; it only configures them, CORS still has to be enabled with `WithCORS` |
+| `WithMiddleware(mw ...chain.Middleware)` | Append middleware after the configured chain (same effect as `server.Use`) |
+| `WithLogger(l logger.ILogger)` | Inject a pre-built logger; it is used by the access log but not installed as the global logger |
 | `WithAuth(secret string, opts ...handler.AuthOption)` | Require a bearer token signed with `secret` on every request. `AuthOption` adds a previous secret, skip paths, a rejection callback and a token extractor |
 | `WithRateLimit(limiter ratelimit.Limiter)` | Apply a rate limiter to every request |
 | `WithBreaker(br breaker.Breaker)` | Wrap the server with a circuit breaker |
@@ -547,6 +550,25 @@ func (r *CreateUser) Validate() error {
 
 Binding and validation failures carry a status, so `rest.ErrorJSON(w, err)` answers
 400 automatically; an unknown `Content-Type` produces 415.
+
+## chain and router packages
+
+`rest/chain` defines the middleware signature and a standalone composer:
+
+```go
+type Middleware func(http.HandlerFunc) http.HandlerFunc
+
+mw := chain.New(Audit, RateLimit) // same order as server.Use
+handler := mw.Then(http.HandlerFunc(listOrders))
+```
+
+`rest/router` is the `http.ServeMux` wrapper behind `Server.Router()`. Use it directly only when routing without `rest.Server`; business code should stay on `rest.Server`:
+
+```go
+r := router.New()
+r.Handle(http.MethodGet, "/users/{id}", http.HandlerFunc(getUser))
+http.ListenAndServe(":8080", r)
+```
 
 ## handler package
 

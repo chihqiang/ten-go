@@ -126,15 +126,15 @@ db := orm.MustNew(cfg)
 ```go
 // MySQL
 db, err := orm.NewMySQL(cfg)
-db := orm.MustNewMySQL(cfg)
+// or: db := orm.MustNewMySQL(cfg)
 
 // PostgreSQL
-db, err := orm.NewPostgres(cfg)
-db := orm.MustNewPostgres(cfg)
+db, err = orm.NewPostgres(cfg)
+// or: db = orm.MustNewPostgres(cfg)
 
 // SQLite
-db, err := orm.NewSQLite(cfg)
-db := orm.MustNewSQLite(cfg)
+db, err = orm.NewSQLite(cfg)
+// or: db = orm.MustNewSQLite(cfg)
 ```
 
 ### Driver object
