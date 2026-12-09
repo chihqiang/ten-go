@@ -1,6 +1,6 @@
 ---
 name: ten-go-usage
-description: 'Use ten-go modules to build Go business services, including configuration, logging, databases, Redis, HTTP APIs, authentication, middleware, queues, storage and WebSockets.'
+description: 'Build Go business services with ten-go: config, logging, DB, Redis, HTTP, auth, queues, storage, WebSockets.'
 ---
 
 # ten-go usage guide
